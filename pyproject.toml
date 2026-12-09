@@ -1,0 +1,43 @@
+[project]
+name = "secure-agent"
+version = "0.1.0"
+description = "Multi-agent sysadmin assistant that runs shell commands on Linux servers, with a safety guard and a command evaluator."
+authors = [
+    { name = "amine.elmahi.ensao", email = "183679929+Elmahi-Amine@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "docker>=7.2.0",
+    "fastapi>=0.166.0",
+    "httpx>=0.29.0",
+    "langchain>=1.5.3",
+    "langchain-groq>=1.2.1",
+    "langgraph>=1.3.0",
+    "paramiko>=5.1.0",
+    "prompt-toolkit>=3.0.53",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "rich>=15.0.0",
+    "typer>=0.29.3",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[project.scripts]
+sa = "secure_agent.client.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
