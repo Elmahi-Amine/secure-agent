@@ -1,4 +1,4 @@
-"""What the console client talks to. Stage 1 has only the mock; stage 2 adds the HTTP backend."""
+"""What the console client talks to: the daemon over HTTP, or a mock with canned answers."""
 
 from __future__ import annotations
 
@@ -7,7 +7,13 @@ from collections import Counter
 from collections.abc import Callable
 from typing import Protocol
 
+import httpx
+from pydantic import ValidationError
+
 from secure_agent.common.schemas import ChatRequest, ChatResponse, Step
+
+DEFAULT_URL = "http://127.0.0.1:8765"
+API_KEY_HEADER = "X-API-Key"  # same as the daemon's; client/ imports nothing from daemon/
 
 
 class BackendError(Exception):
@@ -167,3 +173,71 @@ class MockBackend:
                 f"Try a message containing one of: {', '.join(f'`{t}`' for t in self.triggers)}."
             )
         )
+
+
+# --- HTTP backend --------------------------------------------------------------------------------
+
+
+class HttpBackend:
+    """Talks to the daemon. Every failure becomes a BackendError with a message the user can act on."""
+
+    def __init__(
+        self,
+        url: str = DEFAULT_URL,
+        api_key: str = "",
+        timeout: float = 300.0,
+        transport: httpx.BaseTransport | None = None,  # tests pass an httpx.MockTransport
+    ) -> None:
+        self.url = url.rstrip("/")
+        self.name = self.url.removeprefix("http://").removeprefix("https://")
+        self.timeout = timeout
+        # connect: fail fast when the daemon is down; read: an agent turn may run many commands.
+        self._http = httpx.Client(
+            base_url=self.url,
+            headers={API_KEY_HEADER: api_key},
+            timeout=httpx.Timeout(timeout, connect=5.0),
+            transport=transport,
+        )
+
+    def health(self) -> None:
+        """Raises BackendError if the daemon is not answering. Does not check the API key."""
+        self._call("GET", "/health")
+
+    def send(self, request: ChatRequest) -> ChatResponse:
+        response = self._call("POST", "/chat", json=request.model_dump())
+        try:
+            return ChatResponse.model_validate_json(response.content)
+        except ValidationError as e:
+            raise BackendError(f"unexpected answer from the daemon ({e.error_count()} errors)") from e
+
+    def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
+        try:
+            response = self._http.request(method, path, **kwargs)
+        except httpx.ConnectError as e:
+            raise BackendError(
+                f"daemon unreachable at {self.url}. Is it running? Start it with `sa-daemon`."
+            ) from e
+        except httpx.TimeoutException as e:
+            raise BackendError(f"no answer from the daemon within {self.timeout:.0f}s") from e
+        except httpx.HTTPError as e:
+            raise BackendError(f"connection to the daemon failed: {e}") from e
+
+        if response.status_code == 401:
+            raise BackendError(
+                "the daemon refused the API key. Copy the key `sa-daemon` printed into SA_API_KEY."
+            )
+        if response.is_error:
+            raise BackendError(f"daemon error {response.status_code}: {_detail(response)}")
+        return response
+
+
+def _detail(response: httpx.Response) -> str:
+    """FastAPI puts the reason in {"detail": ...}; fall back to the raw body."""
+    try:
+        data = response.json()
+    except ValueError:
+        data = None
+    detail = data.get("detail", response.text) if isinstance(data, dict) else response.text
+    if isinstance(detail, list):  # 422 validation errors
+        detail = "; ".join(str(d.get("msg", d)) for d in detail)
+    return str(detail)[:300] or response.reason_phrase

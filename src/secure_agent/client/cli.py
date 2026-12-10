@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import uuid
 from dataclasses import dataclass, field
 from typing import Annotated
@@ -10,7 +11,13 @@ import typer
 from rich.console import Console
 
 from secure_agent.client import render
-from secure_agent.client.backends import Backend, BackendError, MockBackend
+from secure_agent.client.backends import (
+    DEFAULT_URL,
+    Backend,
+    BackendError,
+    HttpBackend,
+    MockBackend,
+)
 from secure_agent.client.reader import LineReader, make_reader
 from secure_agent.common.schemas import ChatRequest, ChatResponse
 
@@ -40,11 +47,30 @@ class ChatState:
         return f"{self.backend_name} · session {self.session_id[:8]} · / for commands"
 
 
-def make_backend(mock: bool) -> Backend:
-    """One place to build the backend, so tests can swap it."""
+class SetupError(Exception):
+    """The client can't start (no API key, daemon down). Shown, then exit code 1."""
+
+
+def make_backend(mock: bool, url: str | None = None, api_key: str | None = None) -> Backend:
+    """One place to build the backend, so tests can swap it.
+
+    The daemon backend is checked with GET /health first, so a stopped daemon is reported right away.
+    """
     if mock:
         return MockBackend(delay=0.8)
-    raise NotImplementedError("the HTTP backend arrives in stage 2")
+    url = url or os.environ.get("SA_URL") or DEFAULT_URL
+    api_key = api_key or os.environ.get("SA_API_KEY")
+    if not api_key:
+        raise SetupError(
+            "no API key. `sa-daemon` prints one at startup: set it with "
+            '$env:SA_API_KEY = "<key>" (or pass --api-key). Use --mock to try the client without a daemon.'
+        )
+    backend = HttpBackend(url, api_key)
+    try:
+        backend.health()
+    except BackendError as e:
+        raise SetupError(str(e)) from e
+    return backend
 
 
 def ask(console: Console, backend: Backend, state: ChatState, message: str) -> None:
@@ -116,21 +142,27 @@ def run_chat(console: Console, backend: Backend, reader: LineReader, state: Chat
 
 @app.callback(invoke_without_command=True)
 def main(ctx: typer.Context) -> None:
-    """Secure Agent console client. With no command, starts a chat on the mock backend."""
+    """Secure Agent console client. With no command, starts a chat with the daemon."""
     if ctx.invoked_subcommand is None:
-        chat(mock=True)
+        chat()
 
 
 @app.command()
 def chat(
-    mock: Annotated[bool, typer.Option("--mock/--no-mock", help="Use canned answers, no daemon.")] = True,
+    mock: Annotated[bool, typer.Option("--mock/--no-mock", help="Use canned answers, no daemon.")] = False,
+    url: Annotated[
+        str | None, typer.Option(help=f"Daemon URL (default: SA_URL or {DEFAULT_URL}).")
+    ] = None,
+    api_key: Annotated[
+        str | None, typer.Option(help="API key printed by sa-daemon (default: SA_API_KEY).")
+    ] = None,
 ) -> None:
     """Chat with the server agent."""
     console = Console()
     try:
-        backend = make_backend(mock)
-    except NotImplementedError as e:
-        render.render_error(console, f"{e}. Use --mock for now.")
+        backend = make_backend(mock, url, api_key)
+    except SetupError as e:
+        render.render_error(console, str(e))
         raise typer.Exit(code=1) from e
     state = ChatState(backend_name=backend.name)
     reader = make_reader(console, [*COMMANDS, "/quit"], state.status)

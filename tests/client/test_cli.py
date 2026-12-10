@@ -23,7 +23,7 @@ class CountingBackend(MockBackend):
 @pytest.fixture
 def backend(monkeypatch):
     b = CountingBackend()
-    monkeypatch.setattr(cli, "make_backend", lambda mock: b)
+    monkeypatch.setattr(cli, "make_backend", lambda *a, **k: b)
     return b
 
 
@@ -68,9 +68,23 @@ def test_expand_shows_full_output(backend):
     assert result.output.count("2026-12-09T08:") == 206  # 6 shown first, then all 200
 
 
-def test_no_mock_is_not_available_yet():
-    result = runner.invoke(cli.app, ["chat", "--no-mock"])
-    assert result.exit_code == 1 and "stage 2" in result.output
+def test_daemon_mode_without_api_key_exits_with_help(monkeypatch):
+    monkeypatch.delenv("SA_API_KEY", raising=False)
+    result = runner.invoke(cli.app, ["chat"])
+    assert result.exit_code == 1 and "no API key" in result.output
+
+
+def test_daemon_down_at_startup_exits_cleanly(monkeypatch):
+    monkeypatch.setenv("SA_API_KEY", "k")
+    result = runner.invoke(cli.app, ["chat", "--url", "http://127.0.0.1:9"])  # nothing listens on 9
+    assert result.exit_code == 1, result.output
+    assert "daemon unreachable" in result.output and "Traceback" not in result.output
+
+
+def test_mock_flag_needs_no_key(monkeypatch):
+    monkeypatch.delenv("SA_API_KEY", raising=False)
+    result = runner.invoke(cli.app, ["chat", "--mock"], input="/exit\n")
+    assert result.exit_code == 0 and "mock" in result.output
 
 
 def test_ctrl_c_twice_exits():
