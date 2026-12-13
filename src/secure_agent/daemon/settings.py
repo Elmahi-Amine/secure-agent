@@ -21,6 +21,11 @@ class DaemonSettings(BaseSettings):
     agent: Literal["llm", "fake"] = "llm"
     fake_delay: float = 0.6  # seconds the fake agent "thinks", so the client spinner is visible
 
+    # Where commands run: "fake" (canned outputs) or "docker" (`docker exec` into the lab container).
+    env: Literal["fake", "docker"] = "fake"
+    docker_container: str = "sa-target"
+    docker_user: str = "ops"
+
     # LLM worker. GROQ_API_KEY keeps its usual name (no SA_ prefix), as in .env.example.
     groq_api_key: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("GROQ_API_KEY", "SA_GROQ_API_KEY")

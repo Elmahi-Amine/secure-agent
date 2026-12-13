@@ -1,0 +1,2 @@
+# Files copied into Linux images keep LF endings even on a Windows checkout.
+* text eol=lf

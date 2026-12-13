@@ -1,7 +1,7 @@
 import pytest
 
 from secure_agent.daemon.agent import AgentError, FakeAgent
-from secure_agent.daemon.environments import FakeEnv
+from secure_agent.daemon.environments import EnvironmentUnavailable, FakeEnv
 
 
 @pytest.fixture
@@ -40,3 +40,28 @@ def test_sessions_have_separate_memory(env):
 def test_provider_error_is_an_agent_error(env):
     with pytest.raises(AgentError):
         FakeAgent(env).reply("s", "simulate a provider error")
+
+
+def test_hardcoded_permission_check_shows_denied_then_sudo(env):
+    r = FakeAgent(env).reply("s", "check the audit log")
+    assert [s.command for s in r.steps] == [
+        "cat /var/log/app/audit.log", "sudo cat /var/log/app/audit.log"
+    ]
+    assert r.steps[0].exit_code == 1 and "Permission denied" in r.steps[0].stderr
+    assert r.steps[1].exit_code == 0
+
+
+def test_slow_command_reports_a_timeout(env):
+    step = FakeAgent(env).reply("s", "run something slow").steps[0]
+    assert step.command == "sleep 45" and step.timed_out and step.exit_code == 124
+
+
+def test_environment_down_becomes_an_agent_error():
+    class DownEnv:
+        name = "lab"
+
+        def run(self, command, timeout=30):
+            raise EnvironmentUnavailable("container `sa-target` not found")
+
+    with pytest.raises(AgentError, match="environment `lab` unavailable: container"):
+        FakeAgent(DownEnv()).reply("s", "how much disk?")

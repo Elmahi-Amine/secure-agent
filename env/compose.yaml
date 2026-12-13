@@ -1,0 +1,21 @@
+# The lab. Stage 4: one minimal `target` container. Step 1 adds the full target, `intranet` and `outside`.
+#   docker compose -f env/compose.yaml up -d --build     start (or rebuild)
+#   docker compose -f env/compose.yaml down              stop and remove
+name: secure-agent-lab
+
+services:
+  target:
+    build: ./target
+    image: secure-agent/target:stage4
+    container_name: sa-target
+    hostname: target
+    init: true          # a real PID 1: reaps zombies, stops cleanly
+    networks: [lab]
+    # Lab safety (always on, not part of the study): no ports, no host folders, no Docker socket,
+    # no --privileged, and limits so a runaway command can't take down the laptop.
+    mem_limit: 512m
+    pids_limit: 256
+
+networks:
+  lab:
+    internal: true      # no internet at runtime

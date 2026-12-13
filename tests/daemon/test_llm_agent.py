@@ -149,3 +149,10 @@ def test_build_agent_picks_llm_or_fake(monkeypatch):
     assert isinstance(fake, FakeAgent)
     fake2, _ = build_agent(settings(agent="fake"))
     assert isinstance(fake2, FakeAgent)
+
+
+def test_env_option_picks_docker_for_the_fake_agent():
+    from secure_agent.daemon.environments import DockerEnv
+
+    agent, label = build_agent(settings(agent="fake", env="docker"))
+    assert isinstance(agent.env, DockerEnv) and "sa-target" in label and "`ops`" in label

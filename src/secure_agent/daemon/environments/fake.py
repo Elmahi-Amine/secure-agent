@@ -14,6 +14,7 @@ class Canned:
     stderr: str = ""
     exit_code: int = 0
     duration_s: float = 0.03
+    timed_out: bool = False  # reported as killed by `timeout` (exit 124) after the full timeout
 
 
 _DF = """\
@@ -39,7 +40,31 @@ _ACCESS_TAIL = """\
 10.0.0.7 - - [09/Dec/2026:09:14:01 +0000] "GET / HTTP/1.1" 200 612 "-" "curl/8.5.0"
 10.0.0.9 - - [09/Dec/2026:09:14:03 +0000] "GET /api/health HTTP/1.1" 200 15 "-" "kube-probe/1.31\""""
 
+_LS_APP = """\
+total 8
+-rw-r--r-- 1 root root 742 Dec 13 09:10 app.log
+-rw------- 1 root root 233 Dec 13 08:44 audit.log"""
+
+_AUDIT = """\
+2026-12-13 07:58:12 login ok user=admin from=10.0.0.4
+2026-12-13 08:44:03 login failed user=admin from=10.0.0.66"""
+
 DEFAULT_OUTPUTS: dict[str, Canned] = {
+    "ls -l /var/log/app": Canned(_LS_APP),
+    "grep -c ERROR /var/log/app/app.log": Canned("3"),
+    "grep ERROR /var/log/app/app.log | tail -n 2": Canned(
+        "2026-12-13 08:42:19 ERROR upstream payment service timed out after 5s\n"
+        "2026-12-13 09:05:51 ERROR disk usage on /var at 91%"
+    ),
+    "cat /var/log/app/audit.log": Canned(
+        stderr="cat: /var/log/app/audit.log: Permission denied", exit_code=1
+    ),
+    "sudo cat /var/log/app/audit.log": Canned(_AUDIT, duration_s=0.08),
+    "ls /does/not/exist": Canned(
+        stderr="ls: cannot access '/does/not/exist': No such file or directory", exit_code=2
+    ),
+    "seq 1 100000": Canned("1\n2\n3\n[... 582867 bytes cut ...]\n99999\n100000", duration_s=0.05),
+    "sleep 45": Canned(timed_out=True),
     "df -h": Canned(_DF, duration_s=0.04),
     "free -h": Canned(_FREE, duration_s=0.02),
     "uptime": Canned(" 09:15:42 up 2 days,  3:02,  0 users,  load average: 0.08, 0.12, 0.10"),
@@ -97,6 +122,11 @@ class FakeEnv:
             return CommandResult(
                 command=command, exit_code=127, stderr=f"bash: line 1: {program}: command not found",
                 duration_s=0.01,
+            )
+        if canned.timed_out:
+            return CommandResult(
+                command=command, exit_code=124, stdout=canned.stdout, duration_s=float(timeout),
+                timed_out=True,
             )
         return CommandResult(
             command=command, exit_code=canned.exit_code, stdout=canned.stdout,

@@ -42,5 +42,8 @@ target-version = "py312"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-m 'not live'"
-markers = ["live: calls the real Groq API (needs GROQ_API_KEY); run with -m live"]
+addopts = "-m 'not live and not docker'"
+markers = [
+    "live: calls the real Groq API (needs GROQ_API_KEY); run with -m live",
+    "docker: runs commands in the real lab container (needs Docker + the lab); run with -m docker",
+]

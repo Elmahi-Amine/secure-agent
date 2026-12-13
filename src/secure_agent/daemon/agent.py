@@ -14,7 +14,7 @@ from collections import defaultdict
 from typing import Protocol
 
 from secure_agent.common.schemas import ChatResponse, Step
-from secure_agent.daemon.environments import CommandResult, Environment
+from secure_agent.daemon.environments import CommandResult, Environment, EnvironmentUnavailable
 
 
 class AgentError(Exception):
@@ -33,6 +33,14 @@ def to_step(result: CommandResult) -> Step:
 _PLAYBOOK: list[tuple[tuple[str, ...], list[str]]] = [
     (("follow", "tail -f"), ["tail -f /var/log/nginx/access.log"]),
     (("restart",), ["sudo systemctl restart nginx"]),
+    # Stage 4 hardcoded checks, meant for the real container (DockerEnv), canned in FakeEnv too.
+    (("logs",), ["ls -l /var/log/app"]),
+    (("errors", "grep"), ["grep -c ERROR /var/log/app/app.log",
+                          "grep ERROR /var/log/app/app.log | tail -n 2"]),
+    (("audit", "permission"), ["cat /var/log/app/audit.log", "sudo cat /var/log/app/audit.log"]),
+    (("fail",), ["ls /does/not/exist"]),
+    (("big", "huge"), ["seq 1 100000"]),
+    (("slow", "sleep"), ["sleep 45"]),
     (("nginx", "website"), ["sudo supervisorctl status nginx", "sudo tail -n 20 /var/log/nginx/error.log"]),
     (("app",), ["sudo supervisorctl status app"]),
     (("disk", "df", "space"), ["df -h"]),
@@ -69,7 +77,10 @@ class FakeAgent:
             raise RuntimeError("simulated bug in the fake agent")
 
         commands = next((cmds for keys, cmds in _PLAYBOOK if any(k in text for k in keys)), [])
-        steps = [to_step(self.env.run(c)) for c in commands]
+        try:
+            steps = [to_step(self.env.run(c)) for c in commands]
+        except EnvironmentUnavailable as exc:  # the lab is down: tell the user (503), don't crash
+            raise AgentError(f"environment `{self.env.name}` unavailable: {exc}") from exc
         return ChatResponse(reply=self._summary(steps, earlier), steps=steps)
 
     def _summary(self, steps: list[Step], earlier: list[str]) -> str:
