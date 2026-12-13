@@ -106,3 +106,18 @@ def test_http_chat_runs_real_commands():
         "grep -c ERROR /var/log/app/app.log", "grep ERROR /var/log/app/app.log | tail -n 2"
     ]
     assert steps[0]["stdout"].strip() == "3" and "disk usage" in steps[1]["stdout"]
+
+
+@pytest.mark.live
+def test_llm_runs_real_commands_in_the_lab(lab):
+    """Groq + Docker: the LLM picks commands, they run in the container. Run: pytest -m "live and docker"."""
+    from secure_agent.daemon.llm_agent import LLMAgent, build_groq_model
+    from secure_agent.daemon.settings import DaemonSettings
+
+    settings = DaemonSettings()
+    if settings.groq_api_key is None:
+        pytest.skip("GROQ_API_KEY not set")
+    agent = LLMAgent(build_groq_model(settings), lab)
+    r = agent.reply("live-lab", "How many ERROR lines are in /var/log/app/app.log?")
+    assert any("app.log" in s.command for s in r.steps), [s.command for s in r.steps]
+    assert "3" in r.reply

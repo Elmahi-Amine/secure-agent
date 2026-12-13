@@ -12,7 +12,12 @@ from rich.console import Console
 from secure_agent.daemon.agent import AgentError, ChatAgent, FakeAgent
 from secure_agent.daemon.api import create_app
 from secure_agent.daemon.auth import ApiKeyCheck, generate_key
-from secure_agent.daemon.environments import DockerEnv, Environment, FakeEnv
+from secure_agent.daemon.environments import (
+    DockerEnv,
+    Environment,
+    EnvironmentUnavailable,
+    FakeEnv,
+)
 from secure_agent.daemon.settings import DaemonSettings
 
 app = typer.Typer(add_completion=False, help="Secure Agent daemon.")
@@ -54,10 +59,23 @@ def build_agent(settings: DaemonSettings, fake: bool = False) -> tuple[ChatAgent
     from secure_agent.daemon.llm_agent import LLMAgent, build_groq_model  # LangChain import is slow
 
     model = build_groq_model(settings)
+    env, where = build_env(settings)
     agent = LLMAgent(
-        model, max_retries=settings.model_max_retries, initial_delay=settings.model_retry_delay
+        model, env, max_retries=settings.model_max_retries, initial_delay=settings.model_retry_delay,
+        max_model_calls=settings.max_model_calls,
     )
-    return agent, f"LLM, Groq {settings.model} (reasoning {settings.reasoning_effort}), chat only"
+    return agent, f"LLM, Groq {settings.model} (reasoning {settings.reasoning_effort}); commands: {where}"
+
+
+def check_env(console: Console, agent: ChatAgent) -> None:
+    """Warn at startup if the lab can't be reached (the daemon still starts; it may come up later)."""
+    env = getattr(agent, "env", None)
+    if not isinstance(env, DockerEnv):
+        return
+    try:
+        env.run("true", timeout=5)
+    except EnvironmentUnavailable as exc:
+        console.print(f"[yellow]Warning:[/] {exc}")
 
 
 @app.command()
@@ -69,10 +87,10 @@ def main(
     ] = False,
     env: Annotated[
         Literal["fake", "docker"] | None,
-        typer.Option(help="Where commands run (default: SA_ENV or fake)."),
+        typer.Option(help="Where commands run (default: SA_ENV or docker)."),
     ] = None,
 ) -> None:
-    """Run the daemon. The fake agent runs hardcoded commands in --env; the LLM only chats so far."""
+    """Run the daemon: the LLM agent (or --fake, the keyword one) runs commands in --env."""
     settings = DaemonSettings(**({"env": env} if env else {}))
     host = host or settings.host
     port = port or settings.port
@@ -94,8 +112,6 @@ def main(
         console.print(f"[red]Error:[/] {exc}. Or run with --fake.")
         raise typer.Exit(1) from exc
     console.print(f"Agent: {label}")
-    if settings.env != "fake" and not (fake or settings.agent == "fake"):
-        console.print("[yellow]Note:[/] the LLM agent can't run commands yet; "
-                      "use --fake to run the hardcoded ones.")
+    check_env(console, agent)
     announce_key(console, shown, f"http://{host}:{port}")
     uvicorn.run(create_app(agent, key_check), host=host, port=port, log_level="info")

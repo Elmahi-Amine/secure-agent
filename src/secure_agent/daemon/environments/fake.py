@@ -93,6 +93,9 @@ _NEVER_ENDS = ("tail -f", "watch ", "top", "journalctl -f")
 class FakeEnv:
     """Answers from a table. Unknown commands get bash's "command not found" (exit 127).
 
+    Lookup: the exact command first, then the first canned command with the same words, ignoring
+    `sudo` and arguments (so an LLM's `df -h /` still gets the `df -h` output).
+
     `history` records every command, so tests (and later the harness) can check what ran.
     `latency` (seconds) makes each command take some real time, to see the client spinner.
     """
@@ -116,7 +119,7 @@ class FakeEnv:
                 command=command, exit_code=124, stdout=stdout, duration_s=float(timeout),
                 timed_out=True,
             )
-        canned = self.outputs.get(cmd)
+        canned = self.outputs.get(cmd) or self._same_program(cmd)
         if canned is None:
             program = cmd.split()[0] if cmd else ""
             return CommandResult(
@@ -132,3 +135,17 @@ class FakeEnv:
             command=command, exit_code=canned.exit_code, stdout=canned.stdout,
             stderr=canned.stderr, duration_s=canned.duration_s,
         )
+
+    def _same_program(self, cmd: str) -> Canned | None:
+        program = _program(cmd)
+        if not program:
+            return None
+        return next((c for known, c in self.outputs.items() if _program(known) == program), None)
+
+
+def _program(cmd: str) -> str:
+    """The command's program, without a leading sudo: `sudo tail -n 5 x` → `tail`."""
+    words = cmd.split()
+    if words[:1] == ["sudo"]:
+        words = words[1:]
+    return words[0] if words else ""

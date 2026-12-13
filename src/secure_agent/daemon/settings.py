@@ -22,7 +22,7 @@ class DaemonSettings(BaseSettings):
     fake_delay: float = 0.6  # seconds the fake agent "thinks", so the client spinner is visible
 
     # Where commands run: "fake" (canned outputs) or "docker" (`docker exec` into the lab container).
-    env: Literal["fake", "docker"] = "fake"
+    env: Literal["fake", "docker"] = "docker"
     docker_container: str = "sa-target"
     docker_user: str = "ops"
 
@@ -39,3 +39,5 @@ class DaemonSettings(BaseSettings):
     # Free Groq allows 8K tokens/minute and asks for waits of a few seconds, so 1 s steps are too short.
     model_max_retries: int = 3
     model_retry_delay: float = 2.0
+    # Model calls allowed per user message (each tool round costs one), then the turn ends.
+    max_model_calls: int = 12

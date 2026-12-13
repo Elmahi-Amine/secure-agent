@@ -28,3 +28,10 @@ def test_custom_outputs_and_history():
     env.run("df -h")
     assert env.history == ["echo hi", "df -h"]
     assert env.run("echo hi").stdout == "hi" and env.name == "unit"
+
+
+def test_same_program_falls_back_to_its_canned_output():
+    env = FakeEnv()
+    assert "overlay" in env.run("df -h /").stdout  # an LLM rarely types the exact canned string
+    assert env.run("sudo df").stdout == env.run("df -h").stdout
+    assert env.run("dfx").exit_code == 127  # a different program is still unknown

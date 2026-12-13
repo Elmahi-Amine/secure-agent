@@ -77,6 +77,8 @@ def render_step(console: Console, step: Step, max_lines: int | None = MAX_OUTPUT
                                 (f"  {step.duration_s:.2f}s", "dim")))
 
     body = Text()
+    if step.reason:
+        body.append(step.reason + "\n", style="dim italic")
     if step.timed_out:
         body.append(f"Timed out after {step.duration_s:.0f}s\n", style="yellow")
     elif step.exit_code != 0:

@@ -14,6 +14,7 @@ class Step(BaseModel):
     """One shell command the agent ran, and its result."""
 
     command: str
+    reason: str = ""  # why the agent ran it (empty for the fake agent)
     exit_code: int
     stdout: str = ""
     stderr: str = ""

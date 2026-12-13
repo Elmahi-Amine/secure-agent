@@ -31,7 +31,9 @@ def test_chat_with_key_returns_the_contract(client):
     body = r.json()
     assert set(body) == {"reply", "steps"}
     assert body["steps"][0]["command"] == "df -h"
-    assert set(body["steps"][0]) == {"command", "exit_code", "stdout", "stderr", "duration_s", "timed_out"}
+    assert set(body["steps"][0]) == {
+        "command", "reason", "exit_code", "stdout", "stderr", "duration_s", "timed_out"
+    }
 
 
 @pytest.mark.parametrize("key", [None, "", "wrong", KEY + "x"])

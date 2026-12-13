@@ -44,3 +44,10 @@ def test_brackets_in_output_are_not_markup():
 def test_empty_output_says_so():
     out = rendered(ChatResponse(reply="done", steps=[Step(command="true", exit_code=0, duration_s=0)]))
     assert "(No output)" in out
+
+
+def test_step_reason_is_shown_under_the_command():
+    step = Step(command="df -h", reason="check free space", exit_code=0, stdout="x", duration_s=0)
+    out = rendered(ChatResponse(reply="done", steps=[step]))
+    lines = [line.strip() for line in out.splitlines() if line.strip()]
+    assert lines[:3] == ["⏺ Bash(df -h)  0.00s", "⎿  check free space", "x"]
