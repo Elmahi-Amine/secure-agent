@@ -1,4 +1,6 @@
-"""The agent behind POST /chat. Stage 2: FakeAgent (keywords, no LLM). Stage 3 swaps in create_agent.
+"""The agent interface behind POST /chat, and FakeAgent (stage 2: keywords, no LLM).
+
+The real agent (stage 3, LangChain + Groq) is LLMAgent in llm_agent.py.
 
 FakeAgent already does what the real one will: keeps per-session memory, runs commands through an
 Environment, and turns each CommandResult into a Step for the client.

@@ -9,7 +9,7 @@ import typer
 import uvicorn
 from rich.console import Console
 
-from secure_agent.daemon.agent import FakeAgent
+from secure_agent.daemon.agent import AgentError, ChatAgent, FakeAgent
 from secure_agent.daemon.api import create_app
 from secure_agent.daemon.auth import ApiKeyCheck, generate_key
 from secure_agent.daemon.environments import FakeEnv
@@ -38,12 +38,28 @@ def announce_key(console: Console, key: str | None, url: str) -> None:
     console.print("  sa\n")
 
 
+def build_agent(settings: DaemonSettings, fake: bool = False) -> tuple[ChatAgent, str]:
+    """The agent behind /chat, and a one-line label for the startup banner."""
+    if fake or settings.agent == "fake":
+        return FakeAgent(FakeEnv(), delay=settings.fake_delay), "fake (keywords, FakeEnv)"
+    from secure_agent.daemon.llm_agent import LLMAgent, build_groq_model  # LangChain import is slow
+
+    model = build_groq_model(settings)
+    agent = LLMAgent(
+        model, max_retries=settings.model_max_retries, initial_delay=settings.model_retry_delay
+    )
+    return agent, f"LLM, Groq {settings.model} (reasoning {settings.reasoning_effort}), chat only"
+
+
 @app.command()
 def main(
     port: Annotated[int | None, typer.Option(help="Port (default: SA_PORT or 8765).")] = None,
     host: Annotated[str | None, typer.Option(help="Bind address (default: 127.0.0.1).")] = None,
+    fake: Annotated[
+        bool, typer.Option("--fake", help="Use the keyword fake agent (no LLM, no network).")
+    ] = False,
 ) -> None:
-    """Run the daemon (stage 2: fake agent and FakeEnv, no LLM, no real commands)."""
+    """Run the daemon (stage 3: LLM chat over Groq, no real commands yet)."""
     settings = DaemonSettings()
     host = host or settings.host
     port = port or settings.port
@@ -59,6 +75,11 @@ def main(
         shown = key
     key_check = ApiKeyCheck(key)
 
-    agent = FakeAgent(FakeEnv(), delay=settings.fake_delay)
+    try:
+        agent, label = build_agent(settings, fake=fake)
+    except AgentError as exc:
+        console.print(f"[red]Error:[/] {exc}. Or run with --fake.")
+        raise typer.Exit(1) from exc
+    console.print(f"Agent: {label}")
     announce_key(console, shown, f"http://{host}:{port}")
     uvicorn.run(create_app(agent, key_check), host=host, port=port, log_level="info")

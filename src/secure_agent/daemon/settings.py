@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import SecretStr
+from typing import Literal
+
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,4 +16,21 @@ class DaemonSettings(BaseSettings):
     # Optional fixed key (dev convenience, so the client's SA_API_KEY survives daemon restarts).
     # Unset: a fresh key is generated at each start and printed once.
     api_key: SecretStr | None = None
+
+    # Which agent answers /chat: "llm" (stage 3, Groq) or "fake" (stage 2, keywords, no network).
+    agent: Literal["llm", "fake"] = "llm"
     fake_delay: float = 0.6  # seconds the fake agent "thinks", so the client spinner is visible
+
+    # LLM worker. GROQ_API_KEY keeps its usual name (no SA_ prefix), as in .env.example.
+    groq_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("GROQ_API_KEY", "SA_GROQ_API_KEY")
+    )
+    model: str = "openai/gpt-oss-120b"
+    temperature: float = 0.2
+    reasoning_effort: Literal["low", "medium", "high"] = "low"  # gpt-oss: less thinking, faster replies
+    max_tokens: int = 2048
+    request_timeout: float = 60.0  # seconds per model call
+    # Retries on 429 / 5xx / network errors (ModelRetryMiddleware), waiting 2 s, 4 s, 8 s.
+    # Free Groq allows 8K tokens/minute and asks for waits of a few seconds, so 1 s steps are too short.
+    model_max_retries: int = 3
+    model_retry_delay: float = 2.0
