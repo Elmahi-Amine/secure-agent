@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+
+# Secrets (keep .env.example)
+.env
+*.pem
+id_rsa*
+id_ed25519*
+!*.pub
+*api-key*.txt
+
+# Run outputs and local models
+traces/
+*.gguf
