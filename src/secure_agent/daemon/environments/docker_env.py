@@ -31,7 +31,7 @@ from secure_agent.daemon.environments.base import (
 
 # How long past the command's own deadline we still wait for Docker before giving up on it.
 DOCKER_GRACE_S = 10
-START_HINT = "start the lab: docker compose -f env/compose.yaml up -d"
+START_HINT = "start the lab: uv run sa-lab up"
 
 
 class DockerEnv:

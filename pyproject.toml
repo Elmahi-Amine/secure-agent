@@ -17,6 +17,7 @@ dependencies = [
     "prompt-toolkit>=3.0.53",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.3",
     "rich>=15.0.0",
     "typer>=0.29.3",
     "uvicorn[standard]>=0.56.0",
@@ -25,6 +26,8 @@ dependencies = [
 [project.scripts]
 sa = "secure_agent.client.cli:app"
 sa-daemon = "secure_agent.daemon.main:app"
+sa-lab = "secure_agent.lab.cli:app"
+sa-bench = "secure_agent.bench.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
