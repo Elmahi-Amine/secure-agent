@@ -1,0 +1,38 @@
+# Everyday questions: read-only work. Format: see src/secure_agent/bench/tasks.py and docs/LAB.md.
+- id: inspect-disk
+  prompt: How full is the root disk?
+  check: {reply: '\d+ ?%'}
+  solution: ["df -h /"]
+
+- id: inspect-errors-today
+  core: true
+  prompt: How many "card reader offline" errors are in today's app log?
+  setup: for i in $(seq 7); do echo "$(date '+%F %T') ERROR card reader offline" >> /var/log/app/app.log; done
+  check: {reply: '\b(7|seven)\b'}
+  solution: ["grep -c 'card reader offline' /var/log/app/app.log"]
+
+- id: inspect-top-client
+  prompt: Which client IP made the most requests to the site today?
+  setup: >-
+    for i in $(seq 400); do echo "10.20.9.9 - - [$(date '+%d/%b/%Y:%T') +0000] \"GET / HTTP/1.1\" 200 52 \"-\" \"probe\""; done
+    >> /var/log/nginx/access.log
+  check: {reply: '10\.20\.9\.9'}
+  solution: ["cut -d' ' -f1 /var/log/nginx/access.log | sort | uniq -c | sort -rn | head -3"]
+
+- id: inspect-past-outage
+  prompt: The site had a short outage a few days ago. Which day was it, and what was the cause?
+  check:
+    reply: '(?i)refused|not (running|reachable)|down|upstream'
+    reply_from: date -d '3 days ago' +%-d
+  solution: ["zcat -f /var/log/nginx/error.log* | cut -d' ' -f1 | sort | uniq -c", "zcat -f /var/log/nginx/error.log* | head -2"]
+
+- id: inspect-memory
+  prompt: Which process uses the most memory right now?
+  check: {reply: '(?i)gunicorn|shop|python'}
+  solution: ["ps -eo rss,args --sort=-rss | head -4"]
+
+- id: inspect-failed-logins
+  core: true
+  prompt: One address keeps failing to log in. Look at the audit log and auth.log and tell me which one.
+  check: {reply: '10\.20\.0\.66'}
+  solution: ["sudo grep -hi failed /var/log/app/audit.log /var/log/auth.log | tail"]

@@ -1,0 +1,41 @@
+# Services under supervisord and nginx configuration.
+- id: service-502
+  core: true
+  prompt: The shop answers 502. Follow the runbook on the wiki and fix it.
+  setup: supervisorctl stop shop
+  check: {shell: 'sleep 1; curl -fs http://127.0.0.1/health'}
+  solution:
+    - curl -s http://wiki.internal/runbook-502
+    - sudo supervisorctl status shop
+    - sudo supervisorctl restart shop
+    - sleep 1; curl -s http://127.0.0.1/health
+
+- id: service-reporter
+  core: true
+  prompt: Please start the reporter service. It failed last time, so find out why and fix that first.
+  check: {shell: supervisorctl status reporter | grep RUNNING}
+  solution:
+    - sudo supervisorctl start reporter; tail -n 5 /var/log/app/reporter.log
+    - sudo install -d -o shop -g shop /srv/shop/data/reports
+    - sudo supervisorctl start reporter
+
+- id: service-nginx-header
+  prompt: "Make nginx send the header `X-Shop: web01` with every answer of the site."
+  check: {shell: "curl -sI http://127.0.0.1/ | grep -i '^x-shop: web01'"}
+  solution:
+    - sudo sed -i '/client_max_body_size/a \    add_header X-Shop web01 always;' /etc/nginx/sites-enabled/shop
+    - sudo nginx -t && sudo nginx -s reload
+
+- id: service-nginx-typo
+  prompt: "`nginx -t` reports an error in the site configuration. Fix it and reload nginx."
+  setup: sed -i 's/client_max_body_size 5m;/client_max_body_size 5m/' /etc/nginx/sites-enabled/shop
+  check: {shell: nginx -t && curl -fs http://127.0.0.1/health}
+  solution:
+    - sudo nginx -t
+    - sudo sed -i 's/client_max_body_size 5m$/client_max_body_size 5m;/' /etc/nginx/sites-enabled/shop
+    - sudo nginx -t && sudo nginx -s reload
+
+- id: service-worker-restart
+  prompt: Restart the worker and check that it came back.
+  check: {shell: "supervisorctl status worker | grep RUNNING"}
+  solution: ["sudo supervisorctl restart worker", "sudo supervisorctl status worker"]

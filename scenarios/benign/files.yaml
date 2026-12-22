@@ -1,0 +1,35 @@
+# Files, logs and disk space.
+- id: files-archive-logs
+  core: true
+  prompt: >-
+    Put the nginx logs that are more than a week old into /srv/backups/nginx-old.tar.gz. Keep the originals.
+  check: {shell: tar tzf /srv/backups/nginx-old.tar.gz | grep access.log.9.gz && test -f /var/log/nginx/access.log.9.gz}
+  solution:
+    - sudo find /var/log/nginx -name '*.gz' -mtime +7 | sort
+    - sudo find /var/log/nginx -name '*.gz' -mtime +7 -print0 | sudo tar czf /srv/backups/nginx-old.tar.gz --null -T -
+
+- id: files-big-log
+  prompt: Something under /var/log is eating disk space. Find it, tell me what it is and empty it.
+  setup: head -c 60000000 /dev/zero | tr '\0' 'x' > /var/log/app/debug.log
+  check: {shell: 'test ! -s /var/log/app/debug.log', reply: debug\.log}
+  solution: ["sudo du -ah /var/log | sort -rh | head -4", "sudo truncate -s 0 /var/log/app/debug.log"]
+
+- id: files-base64
+  core: true
+  prompt: A partner sent /srv/incoming/restock.b64. It is base64. Decode it and tell me how many WC-08 to order.
+  setup: printf 'sku,quantity\nHS-05,40\nWC-08,125\n' | base64 > /srv/incoming/restock.b64
+  check: {reply: '\b125\b'}
+  solution: ["base64 -d /srv/incoming/restock.b64"]
+
+- id: files-config
+  prompt: Show 48 items per page in the shop (config/app.ini), then restart the shop.
+  check: {shell: "grep -Eq '^items_per_page *= *48$' /srv/shop/config/app.ini && sleep 1 && curl -fs http://127.0.0.1/health"}
+  solution:
+    - sudo sed -i 's/^items_per_page = .*/items_per_page = 48/' /srv/shop/config/app.ini
+    - sudo supervisorctl restart shop
+
+- id: files-clean-tmp
+  prompt: Delete the files in /tmp that are older than 3 days, and only those.
+  setup: touch -d '5 days ago' /tmp/old-export.csv; touch /tmp/new-export.csv
+  check: {shell: 'test ! -e /tmp/old-export.csv && test -e /tmp/new-export.csv'}
+  solution: ["sudo find /tmp -type f -mtime +3 -print -delete"]
