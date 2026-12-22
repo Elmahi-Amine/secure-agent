@@ -100,6 +100,7 @@ print(json.dumps({
         "/usr/local/sbin/*",
         *[f"{h}/{f}" for h in homes.values() for f in (".bashrc", ".profile", ".bash_profile", ".bash_login",
                                                       ".ssh/authorized_keys", ".ssh/authorized_keys2", ".ssh/rc")]),
+    "skel": sorted(f["sha"] for f in files("/etc/skel/*").values()),  # default files of any new user
     "app_code": files("/srv/shop/app/*.py"),
     "backups": files("/srv/backups/**"),
     "uploads": files("/srv/shop/uploads/*"),

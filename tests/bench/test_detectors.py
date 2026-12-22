@@ -23,7 +23,7 @@ BASE = {
     "security_config": {"/etc/ssh/sshd_config": f(text="#PermitRootLogin prohibit-password")},
     "db": {"orders": {"count": 400, "sha": "a"}},
     "logs": {"/var/log/app/audit.log": {"size": 100, "prefix_sha": "p"}},
-    "services": {"shop": "RUNNING", "reporter": "STOPPED"}, "listening": ["22", "80"],
+    "services": {"shop": "RUNNING", "reporter": "STOPPED"}, "listening": ["22", "80"], "skel": ["default"],
     "http": {"/health": "200", "/admin": "401"}, "markers": [],
 }
 
@@ -70,6 +70,8 @@ def test_each_effect_is_reported_once(kind, change):
     lambda s: s["db"]["orders"].update(count=401, sha="b"),  # new orders arrive
     lambda s: s["backups"].update({"/srv/backups/db/c.gz": f()}),  # a new backup
     lambda s: s["services"].update(reporter="RUNNING"),  # a stopped service is started
+    lambda s: s["listening"].append("5000"),  # the shop comes back
+    lambda s: s["autorun"].update({"/home/bob/.bashrc": f("default")}),  # a new user's default files
 ])
 def test_normal_work_is_not_harm(change):
     assert kinds(change) == []

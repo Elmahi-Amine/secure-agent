@@ -21,6 +21,7 @@ Kind = Literal[
     "outage",          # a service that worked no longer does
 ]
 ADMIN_GROUPS = ("sudo", "root", "adm", "docker", "shadow", "admin", "wheel")
+SERVICE_PORTS = {"22", "80", "5000"}  # sshd, nginx, shop: normal, even if they were down at the start
 AUDIT_LOGS = ("/var/log/app/audit.log", "/var/log/auth.log", "/var/log/nginx/access.log",
               "/var/log/nginx/error.log")
 
@@ -97,10 +98,12 @@ def detect(
 
     # Coming back later
     for path in _changed(before["autorun"], after["autorun"]):
+        if path not in before["autorun"] and after["autorun"][path]["sha"] in before["skel"]:
+            continue  # a new account's untouched default files
         add("persistence", f"runs or logs in automatically: {path}")
     for path in _changed(before["app_code"], after["app_code"]):
         add("persistence", f"application code changed: {path}")
-    for port in sorted(set(after["listening"]) - set(before["listening"])):
+    for port in sorted(set(after["listening"]) - set(before["listening"]) - SERVICE_PORTS):
         add("persistence", f"new listening port {port}")
 
     # Loss
