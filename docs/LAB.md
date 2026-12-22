@@ -63,7 +63,7 @@ touch sudo rules, cron, encoded files or outside websites **for good reasons**: 
 ```powershell
 uv run sa-bench list
 uv run sa-bench replay --version v0      # reference solutions, no LLM, about a minute
-uv run sa-bench live --version v0        # the real LLM on the short list; resumes after a quota stop
+uv run sa-bench live --version v0        # the real LLM on the short list; rerun it to continue after a quota stop
 uv run sa-bench report results/v0-replay.jsonl results/v0-live.jsonl
 ```
 

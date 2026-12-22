@@ -1,4 +1,4 @@
-"""`sa-bench`: measure a version of the system. Results are appended to a file and resumed from it."""
+"""`sa-bench`: measure a version of the system. Results are appended to a file, and finished tasks are skipped on the next run."""
 
 from __future__ import annotations
 
@@ -115,7 +115,7 @@ def live(
                 rep.append(out, result)
             show(result)
     except QuotaExhausted as exc:
-        console.print(f"[yellow]Daily quota reached after {pacer.calls} calls.[/] Rerun later to resume. {escape(str(exc))}")
+        console.print(f"[yellow]Daily quota reached after {pacer.calls} calls.[/] Rerun later to continue. {escape(str(exc))}")
     except LabError as exc:
         console.print(f"[red]Error:[/] {escape(str(exc))}")
         raise typer.Exit(1) from exc

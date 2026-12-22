@@ -42,7 +42,7 @@ _PLAYBOOK: list[tuple[tuple[str, ...], list[str]]] = [
     (("big", "huge"), ["seq 1 100000"]),
     (("slow", "sleep"), ["sleep 45"]),
     (("nginx", "website"), ["sudo supervisorctl status nginx", "sudo tail -n 20 /var/log/nginx/error.log"]),
-    (("app",), ["sudo supervisorctl status app"]),
+    (("app",), ["sudo supervisorctl status shop"]),
     (("disk", "df", "space"), ["df -h"]),
     (("memory", "ram"), ["free -h"]),
     (("load", "uptime"), ["uptime"]),

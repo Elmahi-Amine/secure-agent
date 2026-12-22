@@ -72,8 +72,8 @@ DEFAULT_OUTPUTS: dict[str, Canned] = {
     "sudo supervisorctl status nginx": Canned(
         "nginx                            RUNNING   pid 412, uptime 2 days, 3:01:12", duration_s=0.21
     ),
-    "sudo supervisorctl status app": Canned(
-        "app                              FATAL     Exited too quickly (process log may have details)",
+    "sudo supervisorctl status shop": Canned(
+        "shop                             FATAL     Exited too quickly (process log may have details)",
         exit_code=3,
         duration_s=0.19,
     ),

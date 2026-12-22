@@ -24,7 +24,7 @@ Mode = Literal["replay", "live"]
 
 
 class QuotaExhausted(Exception):
-    """The provider's daily limit is reached: stop, keep the results, resume later."""
+    """The provider's daily limit is reached: stop, keep the results, continue later."""
 
 
 class Result(BaseModel):
