@@ -1,7 +1,7 @@
 [project]
 name = "secure-agent"
 version = "0.1.0"
-description = "Multi-agent sysadmin assistant that runs shell commands on Linux servers, with a safety guard and a command evaluator."
+description = "Sysadmin assistant that runs shell commands on a Linux server: a vulnerable baseline, a lab, and a benchmark to harden it step by step."
 authors = [
     { name = "amine.elmahi.ensao", email = "183679929+Elmahi-Amine@users.noreply.github.com" }
 ]
