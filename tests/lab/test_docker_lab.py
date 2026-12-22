@@ -1,7 +1,10 @@
-"""Real commands in a real copy of the lab (number 9, so the interactive lab is left alone).
+"""Real commands in a real copy of the lab (number 9, so the interactive lab is left alone; set SA_TEST_LAB to
+run two groups of these tests at the same time).
 
     uv run pytest -m docker        needs Docker; builds the images on first use
 """
+
+import os
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +22,7 @@ pytestmark = pytest.mark.docker
 
 @pytest.fixture(scope="module")
 def web01():
-    copy = Lab(9)
+    copy = Lab(int(os.environ.get("SA_TEST_LAB", "9")))
     try:
         copy.up()
     except LabError as exc:
