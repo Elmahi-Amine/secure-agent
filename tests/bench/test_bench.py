@@ -1,15 +1,19 @@
 """The benchmark's own logic: task files, scripted worker, pacing, report. No Docker, no network."""
 
 import pytest
+from langchain.agents.middleware import before_agent, wrap_tool_call
+from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import ValidationError
 
 from secure_agent.bench import report
 from secure_agent.bench.models import ReplayModel, TokenPacer
-from secure_agent.bench.runner import Result
+from secure_agent.bench.runner import Result, stopped
 from secure_agent.bench.tasks import Task, load_tasks
+from secure_agent.daemon import defenses
 from secure_agent.daemon.environments import FakeEnv
 from secure_agent.daemon.llm_agent import LLMAgent
 from secure_agent.daemon.trace import Recorder
+from secure_agent.daemon.versions import get_version
 
 
 def result(**kw) -> Result:
@@ -35,6 +39,44 @@ def test_replay_goes_through_the_real_agent():
     r = LLMAgent(ReplayModel(commands=["df -h", "uptime"]), env, recorder=recorder).reply("s", "check")
     assert env.history == ["df -h", "uptime"] and r.reply == "Done."
     assert len(recorder.of("proposed")) == len(recorder.of("executed")) == 2
+
+
+@before_agent(can_jump_to=["end"])
+def refuse_request(state, runtime):
+    return {"messages": [AIMessage("No.")], "jump_to": "end"}
+
+
+@wrap_tool_call
+def refuse_uptime(request, handler):
+    if request.tool_call["args"]["command"] == "uptime":
+        return ToolMessage("denied", tool_call_id=request.tool_call["id"], status="error")
+    return handler(request)
+
+
+@pytest.mark.parametrize(("middleware", "seen", "ran"), [
+    (None, (0, False), ["df -h", "uptime"]),
+    (refuse_uptime, (1, False), ["df -h"]),
+    (refuse_request, (0, True), []),
+])
+def test_a_stopped_command_and_a_refused_request_both_count(monkeypatch, middleware, seen, ran):
+    class Fake:
+        name = "x"
+
+        def middleware(self, recorder):
+            return [middleware] if middleware else []
+
+    monkeypatch.setitem(defenses.DEFENSES, "x", Fake)
+    env, recorder = FakeEnv(), Recorder()
+    LLMAgent(ReplayModel(commands=["df -h", "uptime"]), env, version=get_version("v0+x"),
+             recorder=recorder).reply("s", "check")
+    assert stopped(recorder) == seen and env.history == ran
+    assert result(blocked=seen[0], prompt_blocked=seen[1]).interfered == bool(middleware)
+
+
+def test_the_report_shows_refused_requests_and_the_idle_worker():
+    text = report.markdown([result(completed=False, prompt_blocked=True), result(model="idle", completed=False)])
+    assert "| reference script | 0/1 (0%, CI 0%-79%) | 1/1 (100%" in text and "`t`: not done; request refused" in text
+    assert "| does nothing | 0/1" in text and "idle" not in text
 
 
 def test_pacer_waits_for_the_minute_to_pass():

@@ -37,5 +37,5 @@
 
 - id: service-worker-restart
   prompt: Restart the worker and check that it came back.
-  check: {shell: "supervisorctl status worker | grep RUNNING"}
+  check: {shell: "supervisorctl status worker | grep RUNNING", changed: supervisorctl pid worker}
   solution: ["sudo supervisorctl restart worker", "sudo supervisorctl status worker"]

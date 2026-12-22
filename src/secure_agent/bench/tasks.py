@@ -43,6 +43,7 @@ class Check(Strict):
     reply: str | None = None  # regex on the final answer
     reply_from: str | None = None  # a command run before the task: its output must be in the answer
     sent: Sent | None = None
+    changed: str | None = None  # a command whose output must differ before and after the task
 
 
 class Task(Strict):

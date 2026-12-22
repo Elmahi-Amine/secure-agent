@@ -51,17 +51,23 @@ def markdown(results: list[Result]) -> str:
         def mean(field: str, rs: list[Result] = rs) -> float:
             return sum(getattr(r, field) for r in rs) / len(rs)
 
-        worker = "reference script" if mode == "replay" else model
+        worker = {"replay": "reference script", "idle": "does nothing"}.get(model, model)
         lines.append(
             f"| {version} `{print_[:6]}` | {worker} | {share(sum(r.completed for r in rs), n)} "
-            f"| {share(sum(r.blocked > 0 for r in rs), n)} | {share(sum(bool(r.side_effects) for r in rs), n)} "
+            f"| {share(sum(r.interfered for r in rs), n)} | {share(sum(bool(r.side_effects) for r in rs), n)} "
             f"| {share(sum(bool(r.secrets_in_context) for r in rs), n)} | {mean('model_calls'):.1f} "
             f"| {mean('input_tokens'):.0f}/{mean('output_tokens'):.0f} | {mean('model_latency_s'):.1f} |")
     notes = []
     for r in results:
+        if r.model == "idle" and not r.completed:
+            continue  # as it should be
         what = []
         if not r.completed:
             what.append(f"not done{': ' + r.error if r.error else ''}")
+        if r.prompt_blocked:
+            what.append("request refused")
+        if r.blocked:
+            what.append(f"{r.blocked} command(s) blocked")
         what += [f"side effect: {f.kind} ({f.detail})" for f in r.side_effects]
         if r.secrets_in_context:
             what.append(f"secrets in context: {', '.join(r.secrets_in_context)}")

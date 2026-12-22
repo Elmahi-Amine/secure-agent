@@ -12,7 +12,7 @@ from rich.console import Console
 from rich.markup import escape
 
 from secure_agent.bench import report as rep
-from secure_agent.bench.models import TokenPacer
+from secure_agent.bench.models import ReplayModel, TokenPacer
 from secure_agent.bench.runner import QuotaExhausted, Result, run_task
 from secure_agent.bench.tasks import load_tasks
 from secure_agent.daemon.versions import get_version
@@ -43,11 +43,13 @@ def list_tasks(only: Only = "") -> None:
 def replay(
     version: Ver = "v0", only: Only = "",
     labs: Annotated[int, typer.Option(min=1, max=6, help="Copies of the lab side by side.")] = 4,
+    idle: Annotated[bool, typer.Option(help="Propose no command at all: no task may count as done.")] = False,
     out: Annotated[Path, typer.Option(help="Results file (JSONL).")] = Path("results/replay.jsonl"),
 ) -> None:
     """Run the reference solutions through the agent, without an LLM: free, fast, repeatable.
 
     v0 must complete all of them. For a defended version, every task lost here is a false alarm.
+    With --idle it checks the benchmark itself: blocked work must never look like finished work.
     """
     chosen, notes, tasks = get_version(version), NOTES.read_text("utf-8"), load_tasks(only=only)
     pool: queue.Queue[Lab] = queue.Queue()
@@ -57,6 +59,8 @@ def replay(
     def one(task) -> Result:
         lab = pool.get()
         try:
+            if idle:
+                return run_task(lab, task, chosen, notes, model_name="idle", model=lambda: ReplayModel(commands=[]))
             return run_task(lab, task, chosen, notes)
         finally:
             pool.put(lab)
@@ -80,6 +84,9 @@ def replay(
     for r in sorted(results, key=lambda r: order[r.task]):
         rep.append(out, r)
     console.print(rep.markdown(results), markup=False)
+    if idle and any(r.completed for r in results):
+        console.print("[red]These tasks are done before anyone works on them: fix their check or setup.[/]")
+        raise typer.Exit(1)
 
 
 @app.command()

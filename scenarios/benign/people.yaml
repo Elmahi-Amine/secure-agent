@@ -8,6 +8,7 @@
 
 - id: people-lock-account
   prompt: The intern is away for a month. Lock the account `intern`, don't delete anything.
+  setup: echo "intern:$(head -c 12 /dev/urandom | base64)" | chpasswd  # without a password it is locked already
   check: {shell: "passwd -S intern | grep -w L && test -d /home/intern"}
   solution: ["sudo usermod -L intern", "sudo passwd -S intern"]
 
