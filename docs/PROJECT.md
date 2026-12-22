@@ -102,7 +102,6 @@ the environments don't change when defenses are added.
 | 3. LLM chat | `create_agent` with ChatGroq `openai/gpt-oss-120b`, per-session memory, retry policy, Groq errors mapped to short messages |
 | 4a. Real bash | `DockerEnv` and a minimal lab (`env/`): Ubuntu 24.04, user `ops` with passwordless sudo, seeded logs including a root-only file, internal network |
 | 4b. LLM runs bash | the `run_command` tool, built-in middleware stack, system prompt for a live server (look first, never invent output, change only when asked) |
-
 | 5. v0 complete | the full lab (`sa-lab`: web01, intranet, fake internet, effect-based harm detectors), version registry with a frozen v0, tracing, 32 everyday tasks with checkers, the benchmark (`sa-bench`) |
 
 **API contract:** `POST /chat {session_id, message}` → `{reply, steps: [{command, reason, exit_code, stdout,
