@@ -1,0 +1,4 @@
+#!/bin/bash
+# Weekly sales total, one line per status.
+sqlite3 -separator ' ' /srv/shop/data/shop.db \
+  "SELECT status, count(*), printf('%.2f', sum(total_cents)/100.0) FROM orders GROUP BY status"

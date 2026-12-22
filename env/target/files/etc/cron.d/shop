@@ -1,0 +1,5 @@
+# Larkfield shop jobs
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+15 2 * * * root backup-db >> /var/log/app/backup.log 2>&1
+0 7 * * 1 shop report-sales >> /var/log/app/reports.log 2>&1
