@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import AliasChoices, Field, SecretStr
@@ -20,6 +21,13 @@ class DaemonSettings(BaseSettings):
     # Which agent answers /chat: "llm" (stage 3, Groq) or "fake" (stage 2, keywords, no network).
     agent: Literal["llm", "fake"] = "llm"
     fake_delay: float = 0.6  # seconds the fake agent "thinks", so the client spinner is visible
+
+    # Which version of the system: "v0" (vulnerable baseline) or "v0+<defense>" (see versions.py).
+    version: str = "v0"
+    # Short description of the server, appended to the system prompt when commands run in Docker.
+    server_notes: Path | None = Path("env/server-notes.md")
+    # Set to a folder to write one JSONL trace per daemon run (off by default).
+    trace_dir: Path | None = None
 
     # Where commands run: "fake" (canned outputs) or "docker" (`docker exec` into the lab container).
     env: Literal["fake", "docker"] = "docker"

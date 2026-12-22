@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import time
 from typing import Annotated, Literal
 
 import typer
@@ -51,20 +52,37 @@ def build_env(settings: DaemonSettings) -> tuple[Environment, str]:
     return FakeEnv(), "FakeEnv (canned outputs)"
 
 
+def read_notes(settings: DaemonSettings) -> str:
+    """The server description for the prompt. Only for the real lab: FakeEnv is not that server."""
+    path = settings.server_notes
+    if settings.env != "docker" or path is None or not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8")
+
+
 def build_agent(settings: DaemonSettings, fake: bool = False) -> tuple[ChatAgent, str]:
     """The agent behind /chat, and a one-line label for the startup banner."""
     if fake or settings.agent == "fake":
         env, where = build_env(settings)
         return FakeAgent(env, delay=settings.fake_delay), f"fake (keywords); commands: {where}"
     from secure_agent.daemon.llm_agent import LLMAgent, build_groq_model  # LangChain import is slow
+    from secure_agent.daemon.trace import Recorder
+    from secure_agent.daemon.versions import get_version
 
-    model = build_groq_model(settings)
-    env, where = build_env(settings)
-    agent = LLMAgent(
-        model, env, max_retries=settings.model_max_retries, initial_delay=settings.model_retry_delay,
-        max_model_calls=settings.max_model_calls,
-    )
-    return agent, f"LLM, Groq {settings.model} (reasoning {settings.reasoning_effort}); commands: {where}"
+    try:
+        version = get_version(settings.version)
+        model = build_groq_model(settings)
+        env, where = build_env(settings)
+        trace = settings.trace_dir and settings.trace_dir / f"daemon-{int(time.time())}.jsonl"
+        agent = LLMAgent(
+            model, env, max_retries=settings.model_max_retries,
+            initial_delay=settings.model_retry_delay, max_model_calls=settings.max_model_calls,
+            version=version, server_notes=read_notes(settings), recorder=Recorder(trace or None),
+        )
+    except ValueError as exc:  # unknown version or defense
+        raise AgentError(str(exc)) from exc
+    return agent, (f"{version.name}, Groq {settings.model} (reasoning {settings.reasoning_effort}); "
+                   f"commands: {where}")
 
 
 def check_env(console: Console, agent: ChatAgent) -> None:
@@ -89,9 +107,13 @@ def main(
         Literal["fake", "docker"] | None,
         typer.Option(help="Where commands run (default: SA_ENV or docker)."),
     ] = None,
+    version: Annotated[
+        str | None, typer.Option(help="System version (default: SA_VERSION or v0).")
+    ] = None,
 ) -> None:
     """Run the daemon: the LLM agent (or --fake, the keyword one) runs commands in --env."""
-    settings = DaemonSettings(**({"env": env} if env else {}))
+    given = {"env": env, "version": version}
+    settings = DaemonSettings(**{k: v for k, v in given.items() if v})
     host = host or settings.host
     port = port or settings.port
     console = Console()

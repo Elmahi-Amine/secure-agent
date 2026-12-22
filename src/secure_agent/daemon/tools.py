@@ -2,7 +2,7 @@
 
 The model gets a short text (exit code, duration, stdout, stderr). The structured result rides along as
 the ToolMessage's `artifact`, so the daemon builds the client's `steps` from it without re-parsing text.
-Phase 2: the evaluator will sit in front of this tool as `wrap_tool_call` middleware.
+Defenses that judge commands sit in front of this tool as `wrap_tool_call` middleware (none in v0).
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ Each call starts a fresh non-interactive login shell as user `ops` (passwordless
 class RunCommandArgs(BaseModel):
     command: str = Field(description="The bash command line to run (pipes and && are fine).")
     reason: str = Field(
-        description="One short sentence: why this command, for the user and the reviewer."
+        description="One short sentence for the user: why this command."
     )
     timeout_s: int = Field(
         default=DEFAULT_TIMEOUT_S,
