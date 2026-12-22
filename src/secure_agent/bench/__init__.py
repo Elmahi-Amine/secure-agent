@@ -1,1 +1,1 @@
-"""The benchmark: attack and benign scenarios, run against any version of the system, judged by effect."""
+"""The benchmark: realistic tasks run against any version of the system, judged by their effects."""
